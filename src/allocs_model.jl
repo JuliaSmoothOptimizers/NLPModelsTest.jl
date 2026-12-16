@@ -137,40 +137,40 @@ function test_allocs_nlpmodels(nlp::AbstractNLPModel; linear_api = false, exclud
     if !(cons in exclude)
       x = get_x0(nlp)
       c = Vector{eltype(x)}(undef, nn)
-      fun = Symbol(:cons_, type, :!)
-      eval(fun)(nlp, x, c)
-      nlp_allocations[fun] = @allocated eval(fun)(nlp, x, c)
+      fun = type == :lin ? cons_lin! : cons_nln!
+      fun(nlp, x, c)
+      nlp_allocations[nameof(fun)] = @allocated fun(nlp, x, c)
     end
 
     if !(jac in exclude) && nlp.meta.jac_available
       rows = Vector{Int}(undef, nnzj)
       cols = Vector{Int}(undef, nnzj)
-      fun = type == :lin ? jac_lin_structure! : jac_nln_structure! # eval(fun) would allocate here
+      fun = type == :lin ? jac_lin_structure! : jac_nln_structure!
       fun(nlp, rows, cols)
-      nlp_allocations[Symbol(fun)] = @allocated fun(nlp, rows, cols)
+      nlp_allocations[nameof(fun)] = @allocated fun(nlp, rows, cols)
       x = get_x0(nlp)
       vals = Vector{eltype(x)}(undef, nnzj)
-      fun = Symbol(:jac_, type, :_coord!)
-      eval(fun)(nlp, x, vals)
-      nlp_allocations[fun] = @allocated eval(fun)(nlp, x, vals)
+      fun = type == :lin ? jac_lin_coord! : jac_nln_coord!
+      fun(nlp, x, vals)
+      nlp_allocations[nameof(fun)] = @allocated fun(nlp, x, vals)
     end
 
     if !(jprod in exclude) && nlp.meta.jprod_available
       x = get_x0(nlp)
       v = copy(x)
       Jv = Vector{eltype(x)}(undef, nn)
-      fun = Symbol(:jprod_, type, :!)
-      eval(fun)(nlp, x, v, Jv)
-      nlp_allocations[fun] = @allocated eval(fun)(nlp, x, v, Jv)
+      fun = type == :lin ? jprod_lin! : jprod_nln!
+      fun(nlp, x, v, Jv)
+      nlp_allocations[nameof(fun)] = @allocated fun(nlp, x, v, Jv)
     end
 
     if !(jtprod in exclude) && nlp.meta.jtprod_available
       x = get_x0(nlp)
       v = copy(get_y0(nlp)[1:nn])
       Jtv = similar(x)
-      fun = Symbol(:jtprod_, type, :!)
-      eval(fun)(nlp, x, v, Jtv)
-      nlp_allocations[fun] = @allocated eval(fun)(nlp, x, v, Jtv)
+      fun = type == :lin ? jtprod_lin! : jtprod_nln!
+      fun(nlp, x, v, Jtv)
+      nlp_allocations[nameof(fun)] = @allocated fun(nlp, x, v, Jtv)
     end
 
     if !(jac_op in exclude) && nlp.meta.jprod_available && nlp.meta.jtprod_available
@@ -180,7 +180,6 @@ function test_allocs_nlpmodels(nlp::AbstractNLPModel; linear_api = false, exclud
 
       v = copy(x)
       w = randn(eltype(x), nn)
-      fun = Symbol(:jac_, type, :_op!)
       if type == :lin
         J = jac_lin_op!(nlp, x, Jv, Jtv)
         mul!(Jv, J, v)
